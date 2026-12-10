@@ -1,0 +1,20 @@
+{
+  "name": "baselbadarin-math-universe",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Immersive 3D Mathematical Universe & Interactive Simulation Laboratory for Husameddin Badarin",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gsap": "^3.12.7",
+    "katex": "^0.16.21",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
