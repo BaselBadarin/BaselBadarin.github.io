@@ -613,7 +613,7 @@ body.cinematic-mode .hud-header {
 .poster-modal {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 110; /* above the floating buttons */
   background: rgba(2, 8, 20, 0.88);
   backdrop-filter: blur(8px);
   display: flex;
@@ -735,3 +735,79 @@ body.cinematic-mode .hud-header {
 
 /* v25 scientific view */
 .objective-legend{margin:8px 0;color:#d9edff}.objective-legend[hidden]{display:none}.objective-ramp{height:9px;border-radius:5px;background:linear-gradient(90deg,#263b91,#167cb8,#23c8bc,#e6dc63,#f38b43)}.objective-values{display:flex;justify-content:space-between;font-size:12px}.lab-focus-toggle{display:none;position:fixed;left:18px;top:92px;z-index:100}.in-mathlab .lab-focus-toggle{display:block}.lab-focus .mathlab-overlay,.lab-focus .stellar-nav,.lab-focus .panel-toggle,.lab-focus .voice-toggle,.lab-focus .exploration-toggle{display:none!important}.lab-focus .lab-focus-toggle{font-size:0}.lab-focus .lab-focus-toggle:after{content:'Exit fullscreen simulation';font-size:13px}.in-mathlab .sim-quick-pills{display:none}.in-mathlab .lab-tools-v24{margin:10px 0}.in-mathlab .lab-tools-v24 canvas{max-height:110px;width:100%}.in-mathlab .stellar-nav.stellar-collapsed{width:190px}
+
+/* Floating buttons: individually placed on desktop, one dock row on small screens */
+.float-dock{display:contents}
+.hud-nav{position:relative}
+.exploration-toggle,.voice-toggle{position:fixed;right:18px;z-index:90;padding:9px 14px;border:1px solid #68dcff;border-radius:12px;background:#08182d;color:#fff;cursor:pointer}
+.exploration-toggle{top:85px}
+.voice-toggle{top:130px}
+.skip-intro{bottom:90px}
+.inside-chamber .stellar-nav{bottom:124px}
+/* Exploration needs a mouse and keyboard */
+@media not all and (any-pointer:fine){.exploration-toggle{display:none!important}}
+
+@media (max-width:960px){
+  .hud-header{gap:8px}
+  .brand-badge{min-height:44px}
+  .brand-text{min-width:0}
+  .brand-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hud-nav{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:14px}
+  .hud-nav::-webkit-scrollbar{display:none}
+  .nav-pill{flex:none;min-height:40px;padding:4px 10px;font-size:13px}
+
+  .hud-controls{gap:6px;padding:5px 8px;width:max-content}
+  .hud-controls .ctrl-btn{min-height:40px;padding:4px 9px;white-space:nowrap}
+  .hud-controls .icon-btn{width:36px;padding:0}
+  .speed-control{gap:4px}
+  .speed-control span{display:none}
+  .speed-control input[type=range]{width:48px;height:40px}
+
+  .float-dock{position:fixed;left:12px;right:12px;bottom:68px;z-index:90;display:flex;align-items:stretch;justify-content:space-between;gap:6px;pointer-events:none}
+  .float-dock>*{pointer-events:auto}
+  .float-dock>button,.float-dock>.stellar-collapsed button{position:static!important;min-height:44px;padding:4px 10px;font:600 12px system-ui;border:1px solid #68dcff;border-radius:12px;background:#08182d;color:#fff}
+  .float-dock .lab-focus-toggle{font-size:0;z-index:auto}
+  .float-dock .lab-focus-toggle:after,.lab-focus .float-dock .lab-focus-toggle:after{content:'Fullscreen';font-size:12px}
+  .lab-focus .float-dock .lab-focus-toggle:after{content:'Exit fullscreen'}
+  .float-dock .stellar-nav{position:absolute;left:0;bottom:0!important;z-index:95;width:min(290px,100%);background:rgba(4,15,32,.97)}
+  .float-dock .stellar-nav.stellar-collapsed{position:static;width:auto;padding:0;border:0;background:none;box-shadow:none}
+  .stellar-collapsed .stellar-title,.stellar-collapsed .stellar-actions button:not(:last-child){display:none}
+  .stellar-map{height:230px}
+  .stellar-map button{min-height:40px;font-size:11px}
+  .stellar-actions button{min-height:40px;padding:5px 9px}
+  .skip-intro{bottom:126px}
+
+  .inside-chamber .chamber-overlay,.inside-chamber .mathlab-overlay{bottom:120px;max-height:min(50vh,calc(100vh - 244px));padding:14px 16px}
+  .chamber-header{align-items:center;padding-bottom:10px;margin-bottom:12px}
+  .lab-title{font-size:17px;margin:2px 0 0}
+  .chamber-close,.chamber-overlay .ctrl-btn,.mathlab-overlay .ctrl-btn{min-height:40px}
+  .link-pills a{display:inline-flex;align-items:center;min-height:40px}
+  .lab-model-selector select{min-height:44px}
+  .param-row input[type=range]{height:40px}
+}
+/* Panels receive focus on arrival for screen readers; they are not controls */
+.chamber-overlay:focus,.mathlab-overlay:focus{outline:none}
+/* Phones held sideways: put the name and menu on one line to leave room for content */
+@media (max-width:960px) and (max-height:500px){
+  .hud-header{flex-direction:row}
+  .brand-badge{flex:none}
+  .brand-sub{display:none}
+  .hud-nav{min-width:0}
+  .inside-chamber .chamber-overlay,.inside-chamber .mathlab-overlay{left:auto;width:min(440px,52vw);max-height:calc(100vh - 190px)}
+}
+/* Narrow phones: keep the whole control bar on screen */
+@media (max-width:400px){
+  .hud-controls{gap:4px;padding:5px 6px}
+  .control-cluster{gap:4px}
+  .hud-controls .ctrl-btn{padding:4px 7px}
+  .hud-controls .icon-btn{width:34px;padding:0}
+  .speed-control output{min-width:26px}
+}
+@media (max-width:359px){
+  .speed-control output{display:none}
+  .hud-controls .icon-btn{width:30px}
+  .speed-control input[type=range]{width:40px}
+  .chamber-close{padding:7px 9px}
+}
+/* Small laptops: the lab title and return button share a narrow panel */
+@media (min-width:961px) and (max-width:1200px){.lab-title{font-size:18px}.chamber-close{padding:7px 10px}}
