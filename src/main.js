@@ -169,15 +169,42 @@ function resetCameraForActiveMode() {
   }
 }
 
-function navigateToDestination(destId) {
+// Each section has its own address (#research, #openmathlab, ...), so links and Back/Forward work.
+const ROUTE_TITLES = { about: 'About', education: 'Education', research: 'Research', openmathlab: 'OpenMathLab', teaching: 'Teaching', mathlab: 'Math Lab', contact: 'Contact' };
+const HUB_TITLE = document.title;
+let routePending = false;
+
+function routeFromHash() {
+  const id = location.hash.slice(1).toLowerCase();
+  return Object.hasOwn(ROUTE_TITLES, id) ? id : 'hub';
+}
+
+function recordRoute(destId, fromHistory) {
+  if (!fromHistory && routeFromHash() !== destId) {
+    history.pushState(null, '', destId === 'hub' ? location.pathname + location.search : `#${destId}`);
+  }
+  document.title = ROUTE_TITLES[destId] ? `${ROUTE_TITLES[destId]} | Husameddin Badarin` : HUB_TITLE;
+}
+
+// Browser history can change mid-flight; apply the latest address once travel has finished.
+function applyPendingRoute() {
+  if (!routePending || travel.active || portalSystem.isTransitioning()) return;
+  routePending = false;
+  const destId = routeFromHash();
+  if (destId !== activeMode) navigateToDestination(destId, true);
+}
+window.addEventListener('popstate', () => { routePending = true; });
+
+function navigateToDestination(destId, fromHistory = false) {
   if (travel.active) return;
   stopWalk();
   finishIntro();
   if (destId === 'hub') {
-    returnToHub();
+    returnToHub(fromHistory);
     return;
   }
   if (activeMode === destId || portalSystem.isTransitioning()) return;
+  recordRoute(destId, fromHistory);
 
   const activateTarget = () => {
     activeMode = destId;
@@ -216,7 +243,7 @@ function navigateToDestination(destId) {
   }
 }
 
-function returnToHub() {
+function returnToHub(fromHistory = false) {
   if (travel.active) return;
   stopWalk();
   finishIntro();
@@ -225,6 +252,7 @@ function returnToHub() {
     resetCameraForActiveMode();
     return;
   }
+  recordRoute('hub', fromHistory);
   startTravel('hub', 1.5);
   overlay.setActiveDestination('hub');
   portalSystem.returnToHub(DEFAULT_CAM_POS, DEFAULT_TARGET, () => {
@@ -265,7 +293,7 @@ function setCinematicMode(enabled) {
 btnCinematic.onclick = () => setCinematicMode(!isCinematic);
 btnExitCinematic.onclick = () => setCinematicMode(false);
 window.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'h' && document.activeElement?.tagName !== 'INPUT') {
+  if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey && !['INPUT', 'SELECT'].includes(document.activeElement?.tagName)) {
     setCinematicMode(!isCinematic);
   }
 });
@@ -284,6 +312,12 @@ function togglePlayPause() {
   ctrlPlay.textContent = isPlaying ? 'Pause' : 'Play';
   overlay.syncPlayState(isPlaying);
 }
+
+// Reduced-motion visitors start paused, so the labels must say so.
+ctrlPlay.textContent = isPlaying ? 'Pause' : 'Play';
+overlay.syncPlayState(isPlaying);
+ctrlAutoRotate.textContent = `Orbit: ${controls.autoRotate ? 'On' : 'Off'}`;
+ctrlAutoRotate.classList.toggle('active', controls.autoRotate);
 
 ctrlPlay.onclick = togglePlayPause;
 ctrlReset.onclick = () => {
@@ -372,6 +406,7 @@ function animate(now) {
   }
 
   updateTravel(rawDt);
+  applyPendingRoute();
   navigationHUD.update(activeMode, travel.active || portalSystem.isTransitioning(), introActive, walking, elapsed);
   postFxPass.enabled = usePostFX || postFxPass.uniforms.uWarp.value > 0.001;
   if (useBloom || postFxPass.enabled) {
@@ -439,6 +474,7 @@ function finishIntro() {
 function introKey(e) { if (e.key === 'Escape') finishIntro(); }
 function startIntro() {
   const params = new URLSearchParams(location.search);
+  if (routeFromHash() !== 'hub') return; // a direct section link goes straight there
   if (params.get('intro') === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   try {
     if (sessionStorage.getItem('math-intro-v17') && params.get('intro') !== 'replay') return;
@@ -455,7 +491,8 @@ function startIntro() {
   portalSystem.setIntroProgress(0);
   skipButton = document.createElement('button');
   skipButton.textContent = 'Skip intro';
-  skipButton.style.cssText = 'position:fixed;right:20px;bottom:90px;z-index:100;padding:12px 20px;border:1px solid #68dcff;border-radius:20px;background:#08182d;color:white;cursor:pointer;font:inherit';
+  skipButton.className = 'skip-intro';
+  skipButton.style.cssText = 'position:fixed;right:20px;z-index:100;padding:12px 20px;border:1px solid #68dcff;border-radius:20px;background:#08182d;color:white;cursor:pointer;font:inherit';
   skipButton.onclick = finishIntro;
   document.body.append(skipButton);
   window.addEventListener('keydown', introKey);
@@ -483,9 +520,10 @@ let yaw=0,pitch=0, orbitBeforeWalk=false; const walkStart=new THREE.Vector3(), w
 const walkButton=document.createElement('button');
 walkButton.textContent='Explore (WASD)';
 walkButton.classList.add("exploration-toggle");
-walkButton.style.cssText='position:fixed;right:18px;top:85px;z-index:90;padding:10px 15px;border:1px solid #68dcff;border-radius:12px;background:#08182d;color:white;cursor:pointer';
-document.body.append(walkButton);
-const panelButton=document.createElement('button');panelButton.className='panel-toggle';panelButton.textContent='Hide information';panelButton.onclick=()=>{const hidden=document.body.classList.toggle('hide-chamber-info');panelButton.textContent=hidden?'Show information':'Hide information';};document.body.append(panelButton);
+// Floating buttons share one dock: free-floating on desktop, a single row on small screens.
+const dock=document.createElement('div');dock.className='float-dock';document.body.append(dock);
+dock.append(document.querySelector('.lab-focus-toggle'),walkButton);
+const panelButton=document.createElement('button');panelButton.className='panel-toggle';panelButton.textContent='Hide info';panelButton.onclick=()=>{const hidden=document.body.classList.toggle('hide-chamber-info');panelButton.textContent=hidden?'Show info':'Hide info';};dock.append(panelButton);
 function stopWalk(){
  if(!walking)return; walking=false;keys.clear(); if(document.pointerLockElement===canvas)document.exitPointerLock();
  controls.enabled=true;controls.autoRotate=orbitBeforeWalk;camera.position.copy(walkStart);controls.target.copy(walkTarget);controls.update();walkButton.textContent='Explore (WASD)';
@@ -524,10 +562,9 @@ try { voiceEnabled=localStorage.getItem('math-voice')==='on'; } catch {}
 const narration=new Audio(); narration.preload='metadata';
 const soundButton=document.createElement('button');
 soundButton.classList.add('voice-toggle');
-soundButton.style.cssText='position:fixed;right:18px;top:130px;z-index:90;padding:9px 14px;border:1px solid #68dcff;border-radius:12px;background:#08182d;color:white;cursor:pointer';
 const travelCaption=document.createElement('div');travelCaption.setAttribute('role','status');
 travelCaption.style.cssText='position:fixed;bottom:18%;left:50%;transform:translateX(-50%);max-width:90vw;text-align:center;color:#d7faff;font:600 clamp(16px,2vw,26px) system-ui;background:#071525b0;padding:12px 24px;border-radius:12px;z-index:95;pointer-events:none';
-travelCaption.hidden=true;document.body.append(travelCaption,soundButton);
+travelCaption.hidden=true;document.body.append(travelCaption);dock.append(soundButton);
 const travelNames={intro:'Welcome to my mathematical universe',about:'About Me',education:'Education',research:'Research',openmathlab:'OpenMathLab',mathlab:'Mathematics Laboratory',teaching:'Teaching',contact:'Contact',hub:'Returning to the Mathematical Universe'};
 let captionTimer;let currentNarration='intro';let narrationToken=0;
 function stopNarration(){narrationToken++;narration.pause();clearTimeout(captionTimer);travelCaption.hidden=true;}
@@ -539,8 +576,9 @@ function startTravel(dest,duration,callback){travelSound(dest);if(matchMedia('(p
 function updateTravel(dt){if(!travel.active)return;travel.time+=dt;const p=Math.min(1,travel.time/travel.duration);if(p>=.5&&!travel.switched){travel.switched=true;travel.callback?.();}travelLines.position.copy(camera.position);travelLines.quaternion.copy(camera.quaternion);const envelope=Math.sin(Math.PI*p);travelMat.opacity=.82*envelope;for(let i=0;i<travelCount;i++){const [u,v,w]=travelSeeds[i];const a=v*Math.PI*2+p*.65;const r=.35+u*5;const z=-.6-((w+travel.time*1.8)%1)*19;const j=i*6;travelPositions[j]=r*Math.cos(a);travelPositions[j+1]=r*Math.sin(a);travelPositions[j+2]=z;travelPositions[j+3]=travelPositions[j];travelPositions[j+4]=travelPositions[j+1];travelPositions[j+5]=z- (.25+1.9*envelope);}travelGeo.attributes.position.needsUpdate=true;if(p>=1){travel.active=false;travelLines.visible=false;travel.callback=null;}}
 
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)document.body.classList.remove('lab-focus');});
-const navigationHUD = createNavigationHUD(scene, camera, navigateToDestination, setCinematicMode);
+const navigationHUD = createNavigationHUD(scene, camera, navigateToDestination, setCinematicMode, dock);
 startIntro();
+routePending = routeFromHash() !== 'hub';
 if(introActive) announce('intro');
 requestAnimationFrame(animate);
 

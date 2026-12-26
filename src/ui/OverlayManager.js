@@ -42,8 +42,7 @@ export function createOverlayManager(simLab, actions) {
   simReadout.after(tools);
   const legend=document.createElement('div');legend.className='objective-legend';legend.hidden=true;simEquation.after(legend);
   function refreshLegend(){const r=simLab.getRange();legend.hidden=!r; if(r)legend.innerHTML=`<small>Objective value f (sampled domain)</small><div class="objective-ramp"></div><div class="objective-values"><span>${r[0].toFixed(3)}</span><span>${r[1].toFixed(3)}</span></div>`;}
-  const focus=document.createElement('button');focus.className='ctrl-btn lab-focus-toggle';focus.textContent='Fullscreen simulation';focus.onclick=()=>{actions.onFocus();};document.body.append(focus);
-  simSelect.after(tools);
+  const focus=document.createElement('button');focus.className='ctrl-btn lab-focus-toggle';focus.textContent='Fullscreen simulation';focus.setAttribute('aria-label','Toggle fullscreen simulation');focus.onclick=()=>{actions.onFocus();};document.body.append(focus);
   const chart = tools.querySelector('canvas');
   const ctx = chart.getContext('2d');
   const metric = tools.querySelector('.lab-metric');
@@ -295,12 +294,20 @@ export function createOverlayManager(simLab, actions) {
 
   function setActiveDestination(destId) {
     navPills.forEach((pill) => {
-      pill.classList.toggle('active', pill.dataset.chamber === destId);
+      const current = pill.dataset.chamber === destId;
+      pill.classList.toggle('active', current);
+      if (current) {
+        pill.setAttribute('aria-current', 'page');
+        const nav = pill.parentElement;
+        nav.scrollTo({ left: pill.offsetLeft - (nav.clientWidth - pill.offsetWidth) / 2 });
+      } else pill.removeAttribute('aria-current');
     });
 
     if (destId === 'hub') {
+      const focusWasInPanel = chamberOverlay.contains(document.activeElement) || mathlabOverlay.contains(document.activeElement);
       chamberOverlay.classList.add('hidden');
       mathlabOverlay.classList.add('hidden');
+      if (focusWasInPanel) navPills.find((p) => p.dataset.chamber === 'hub')?.focus({ preventScroll: true });
       return;
     }
 
@@ -308,6 +315,8 @@ export function createOverlayManager(simLab, actions) {
       chamberOverlay.classList.add('hidden');
       mathlabOverlay.classList.remove('hidden');
       activateSimModel(simLab.getCurrentModel().id);
+      mathlabOverlay.scrollTop = 0;
+      mathlabOverlay.focus({ preventScroll: true });
       return;
     }
 
@@ -316,6 +325,8 @@ export function createOverlayManager(simLab, actions) {
     chamberKicker.textContent = cfg ? cfg.kicker : 'CHAMBER';
     chamberBody.innerHTML = buildChamberHTML(destId);
     chamberOverlay.classList.remove('hidden');
+    chamberOverlay.scrollTop = 0;
+    chamberOverlay.focus({ preventScroll: true });
 
     // Bind interactive jump buttons inside chambers
     chamberBody.querySelectorAll('[data-open-sim]').forEach((btn) => {
@@ -327,15 +338,29 @@ export function createOverlayManager(simLab, actions) {
     }
     const posterBtn = document.getElementById('open-poster-btn');
     if (posterBtn) {
-      posterBtn.onclick = () => posterModal.classList.remove('hidden');
+      posterBtn.onclick = openPoster;
     }
   }
 
   chamberClose.onclick = () => actions.onReturnHome();
   mathlabClose.onclick = () => actions.onReturnHome();
-  posterClose.onclick = () => posterModal.classList.add('hidden');
+  let posterOpener = null;
+  function openPoster() {
+    posterOpener = document.activeElement;
+    posterModal.classList.remove('hidden');
+    posterClose.focus();
+  }
+  function closePoster() {
+    posterModal.classList.add('hidden');
+    posterOpener?.focus({ preventScroll: true });
+  }
+  posterClose.onclick = closePoster;
+  posterModal.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closePoster();
+    if (e.key === 'Tab') e.preventDefault(); // Close is the only control in the dialog
+  });
   posterModal.onclick = (e) => {
-    if (e.target === posterModal) posterModal.classList.add('hidden');
+    if (e.target === posterModal) closePoster();
   };
 
   function updateSimReadout(text) {
